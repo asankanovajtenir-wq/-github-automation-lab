@@ -1,27 +1,41 @@
-
-name: Python Tests
+name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ main ]
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
 
     steps:
-      - name: Checkout repository
+      - name: Получение кода
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Установка Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
 
-      - name: Install pytest
-        run: pip install pytest
+      - name: Установка зависимостей
+        run: pip install -r requirements.txt
 
-      - name: Run tests
-        run: python -m pytest -v
+      - name: Проверка стиля кода (flake8)
+        run: flake8 . --max-line-length=100 --exclude=venv,.git
+
+      - name: Тесты и покрытие
+        run: |
+          pytest --cov=calculator --cov-report=term-missing \
+            --cov-report=xml --cov-fail-under=80
+
+      - name: Сохранение отчёта о покрытии
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.python-version }}
+          path: coverage.xml
